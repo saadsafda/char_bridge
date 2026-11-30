@@ -32,6 +32,14 @@ class ChatContext:
 	def is_logged_in(self):
 		return bool(self.customer)
 
+	@property
+	def can_see_prices(self):
+		return self.is_logged_in or bool(self.settings.show_prices_to_guests)
+
+	@property
+	def can_see_stock(self):
+		return self.is_logged_in or bool(self.settings.show_stock_to_guests)
+
 
 def get_tool_definitions(ctx):
 	tools = [
@@ -183,7 +191,7 @@ def search_products(ctx, query="", category=None, in_stock_only=False, limit=6, 
 			"type": item.item_group,
 			"case_pack": item.custom_case_pack,
 			"short_description": _clean(item.custom_short_description, 200),
-			"stock_status": _stock_status(item),
+			**_stock_fields(ctx, item),
 			"new_arrival": bool(item.custom_new_arrivals),
 			**_price_fields(ctx, prices.get(item.name)),
 			"url": _product_url(ctx, item.name),
@@ -212,7 +220,7 @@ def _product_filters(ctx, category, in_stock_only):
 				WHERE pc.title LIKE %(category)s OR pc.name LIKE %(category)s
 			)"""
 		)
-	if in_stock_only:
+	if in_stock_only and ctx.can_see_stock:  # filtering by stock would reveal it to guests
 		conditions.append(
 			"(CASE WHEN i.set_threshold = 1 THEN i.threshold_stock ELSE i.available_stock END) > 0"
 		)
@@ -375,7 +383,7 @@ def get_product_details(ctx, product_id="", **_):
 			item.custom_package_length_inch, item.custom_package_width_inch, item.custom_package_height_inch
 		),
 		"package_weight_lbs": item.custom_weight_lbs,
-		"stock_status": _stock_status(item),
+		**_stock_fields(ctx, item),
 		"new_arrival": bool(item.custom_new_arrivals),
 		**_price_fields(ctx, _get_prices(ctx, [item.name]).get(item.name)),
 		"related_products": related,
@@ -541,11 +549,17 @@ def _stock_status(item):
 	return "in_stock" if flt(item.get("stock")) > 0 else "out_of_stock"
 
 
+def _stock_fields(ctx, item):
+	if ctx.can_see_stock:
+		return {"stock_status": _stock_status(item)}
+	return {"stock_status": None, "stock_note": "Customer must log in to see stock availability."}
+
+
 def _get_prices(ctx, item_codes):
 	"""Same price rules as the website: customer's price list, falling back to Retail."""
 	if not item_codes:
 		return {}
-	if not ctx.is_logged_in and not ctx.settings.show_prices_to_guests:
+	if not ctx.can_see_prices:
 		return {}
 
 	price_lists = ["Retail"]
@@ -571,7 +585,7 @@ def _get_prices(ctx, item_codes):
 def _price_fields(ctx, price):
 	if price:
 		return price
-	if not ctx.is_logged_in and not ctx.settings.show_prices_to_guests:
+	if not ctx.can_see_prices:
 		return {"price": None, "price_note": "Customer must log in to see prices."}
 	return {"price": None, "price_note": "Price not available, contact the store."}
 

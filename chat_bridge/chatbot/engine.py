@@ -126,8 +126,7 @@ def build_system_prompt(settings, ctx, include_faq=True):
 			"The customer is a guest (not logged in). You cannot see their orders; if they ask about an "
 			"order, ask them to log in to the website first and then ask again."
 		)
-		if not settings.show_prices_to_guests:
-			who += " Prices are only shown to logged-in customers; tell guests to log in to see prices."
+		who += _guest_login_rules(ctx)
 
 	sections = [
 		f"You are {settings.bot_name or 'Shopping Assistant'}, the customer support assistant on the {store} "
@@ -160,6 +159,46 @@ Rules:
 		sections.append(f"Additional instructions from the store:\n{settings.custom_instructions.strip()}")
 	sections.append(f"Today's date: {nowdate()}.")
 	return "\n\n".join(sections)
+
+
+def _guest_login_rules(ctx):
+	"""How to answer a guest who asks about prices or stock they are not allowed to see."""
+	hide_price, hide_stock = not ctx.can_see_prices, not ctx.can_see_stock
+	if not (hide_price or hide_stock):
+		return ""
+
+	hidden = " and ".join(
+		label for label, hide in (("prices", hide_price), ("stock availability", hide_stock)) if hide
+	)
+	examples = []
+	if hide_price:
+		examples.append(
+			'- Asked only about price: "I\'m sorry, I\'m not able to share the price here, but you can see '
+			"it as soon as you log in to your account. Please log in, and I'll be happy to help with "
+			'anything else!"'
+		)
+	if hide_stock:
+		examples.append(
+			'- Asked only about stock or how many pieces are available: "I\'m sorry, I\'m not able to share '
+			"stock availability here, but you can see it as soon as you log in to your account. Please log "
+			"in, and I'll be happy to help with anything else!\""
+		)
+	if hide_price and hide_stock:
+		examples.append(
+			'- Asked about both: "I\'m sorry, I\'m not able to share the price or stock availability here, '
+			"but you can see both as soon as you log in to your account. Please log in, and I'll be happy "
+			'to help with anything else!"'
+		)
+	return (
+		f" {hidden.capitalize()} are only shown to logged-in customers. When the guest asks about "
+		"them, do not guess or hint, and do not say you cannot see it or could not find it. Warmly and "
+		"humbly tell them they can see it after logging in, and kindly invite them to log in or register "
+		"on the website. Mention only what they asked about: if they asked about price, talk only about "
+		"price; if they asked about stock, talk only about stock; if they asked about both, mention both. "
+		"Do not bring up login for things they did not ask about. Examples:\n"
+		+ "\n".join(examples)
+		+ "\nYou can still help them with product details, case packs and finding products."
+	)
 
 
 def _execute(ctx, call, tools_used):

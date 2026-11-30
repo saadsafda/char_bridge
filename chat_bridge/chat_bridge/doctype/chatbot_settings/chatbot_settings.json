@@ -27,6 +27,7 @@
   "column_break_behaviour",
   "product_url_template",
   "show_prices_to_guests",
+  "show_stock_to_guests",
   "require_guest_details",
   "max_history_messages",
   "max_tool_rounds",
@@ -191,6 +192,13 @@
    "fieldname": "show_prices_to_guests",
    "fieldtype": "Check",
    "label": "Show Retail Prices to Guests"
+  },
+  {
+   "default": "0",
+   "description": "If unchecked, guests are asked to log in to see stock availability.",
+   "fieldname": "show_stock_to_guests",
+   "fieldtype": "Check",
+   "label": "Show Stock Availability to Guests"
   },
   {
    "default": "1",
